@@ -1,4 +1,8 @@
 {
+  "categories": ["other"],
+  "summary": {
+    "en-US": "Pause before opening distracting websites by writing down why you want to visit."
+  },
   "version": {
     "license": "MIT"
   }
