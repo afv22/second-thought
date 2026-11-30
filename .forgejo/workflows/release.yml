@@ -14,9 +14,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ./build.sh
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
+          package-manager-cache: false
       - name: Load credentials from 1Password
         id: op
         uses: https://github.com/1password/load-secrets-action@v5
@@ -29,7 +30,7 @@ jobs:
           WEB_EXT_API_KEY: ${{ steps.op.outputs.AMO_API_KEY }}
           WEB_EXT_API_SECRET: ${{ steps.op.outputs.AMO_API_SECRET }}
         run: |
-          npx --yes web-ext@8.10.0 sign --source-dir dist/firefox \
+          npx --yes web-ext@10.8.0 sign --source-dir dist/firefox \
             --amo-metadata .forgejo/amo-metadata.json --channel listed --approval-timeout 0 --no-input
 
   # chrome:
