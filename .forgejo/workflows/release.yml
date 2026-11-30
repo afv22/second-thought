@@ -1,0 +1,60 @@
+name: Release extension
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+env:
+  RELEASE_TAG: ${{ github.ref_name }}
+
+jobs:
+  firefox:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./build.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Submit listed Firefox update
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_API_KEY }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+        run: |
+          npx --yes web-ext@8.10.0 sign --source-dir dist/firefox \
+            --channel listed --approval-timeout 0 --no-input
+
+  chrome:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./build.sh
+      - name: Submit Chrome update
+        env:
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_ITEM_ID: ${{ secrets.CWS_ITEM_ID }}
+        run: bash scripts/submit-chrome.sh
+
+  release:
+    needs: [firefox, chrome]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record marketplace submissions in Forgejo
+        env:
+          TOKEN: ${{ secrets.FORGEJO_RELEASE_TOKEN }}
+        run: |
+          api="$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/releases"
+          auth="Authorization: token ${TOKEN:?Missing FORGEJO_RELEASE_TOKEN}"
+          status=$(curl -sS -o /dev/null -w '%{http_code}' -H "$auth" "$api/tags/$RELEASE_TAG")
+          case "$status" in
+            200) exit 0 ;;
+            404) ;;
+            *) echo "Release lookup returned HTTP $status" >&2; exit 1 ;;
+          esac
+          jq -n --arg tag "$RELEASE_TAG" \
+            '{tag_name:$tag, name:$tag, body:"Submitted to Firefox Add-ons and the Chrome Web Store."}' |
+            curl --fail-with-body -sS -H "$auth" -H 'Content-Type: application/json' -d @- "$api"

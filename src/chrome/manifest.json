@@ -1,7 +1,6 @@
 {
   "manifest_version": 3,
   "name": "Second Thought",
-  "version": "2.0.0",
   "description": "Requires justification before accessing specified websites and logs access with timestamps",
   "permissions": ["declarativeNetRequest", "storage", "alarms"],
   "host_permissions": ["http://*/*", "https://*/*"],
