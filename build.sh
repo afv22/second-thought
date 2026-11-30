@@ -25,6 +25,7 @@ fi
 for browser in firefox chrome; do
   rm -rf "dist/$browser"
   mkdir -p "dist/$browser"
+  cp LICENSE "dist/$browser/"
   cp -R src/shared "dist/$browser/shared"
   cp src/"$browser"/* "dist/$browser/"
   python3 - "dist/$browser/manifest.json" "$version" <<'PYTHON'

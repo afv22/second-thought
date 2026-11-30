@@ -3,7 +3,7 @@ name: Release extension
 on:
   push:
     tags:
-      - 'v*'
+      - "v*"
 
 env:
   RELEASE_TAG: ${{ github.ref_name }}
@@ -17,35 +17,58 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Load credentials from 1Password
+        id: op
+        uses: https://github.com/1password/load-secrets-action@v5
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.SA_TOKEN }}
+          AMO_API_KEY: op://ci-second-thought/mozilla-jwt/issuer
+          AMO_API_SECRET: op://ci-second-thought/mozilla-jwt/secret
       - name: Submit listed Firefox update
         env:
-          WEB_EXT_API_KEY: ${{ secrets.AMO_API_KEY }}
-          WEB_EXT_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+          WEB_EXT_API_KEY: ${{ steps.op.outputs.AMO_API_KEY }}
+          WEB_EXT_API_SECRET: ${{ steps.op.outputs.AMO_API_SECRET }}
         run: |
           npx --yes web-ext@8.10.0 sign --source-dir dist/firefox \
-            --channel listed --approval-timeout 0 --no-input
+            --amo-metadata .forgejo/amo-metadata.json --channel listed --approval-timeout 0 --no-input
 
-  chrome:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: ./build.sh
-      - name: Submit Chrome update
-        env:
-          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
-          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
-          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
-          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
-          CWS_ITEM_ID: ${{ secrets.CWS_ITEM_ID }}
-        run: bash scripts/submit-chrome.sh
+  # chrome:
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - run: ./build.sh
+  #     - name: Load credentials from 1Password
+  #       id: op
+  #       uses: https://github.com/1password/load-secrets-action@v5
+  #       env:
+  #         OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.SA_TOKEN }}
+  #         CWS_CLIENT_ID: op://ci-common/second-thought-release/CWS_CLIENT_ID
+  #         CWS_CLIENT_SECRET: op://ci-common/second-thought-release/CWS_CLIENT_SECRET
+  #         CWS_REFRESH_TOKEN: op://ci-common/second-thought-release/CWS_REFRESH_TOKEN
+  #         CWS_PUBLISHER_ID: op://ci-common/second-thought-release/CWS_PUBLISHER_ID
+  #         CWS_ITEM_ID: op://ci-common/second-thought-release/CWS_ITEM_ID
+  #     - name: Submit Chrome update
+  #       env:
+  #         CWS_CLIENT_ID: ${{ steps.op.outputs.CWS_CLIENT_ID }}
+  #         CWS_CLIENT_SECRET: ${{ steps.op.outputs.CWS_CLIENT_SECRET }}
+  #         CWS_REFRESH_TOKEN: ${{ steps.op.outputs.CWS_REFRESH_TOKEN }}
+  #         CWS_PUBLISHER_ID: ${{ steps.op.outputs.CWS_PUBLISHER_ID }}
+  #         CWS_ITEM_ID: ${{ steps.op.outputs.CWS_ITEM_ID }}
+  #       run: bash scripts/submit-chrome.sh
 
   release:
-    needs: [firefox, chrome]
+    needs: [firefox]
     runs-on: ubuntu-latest
     steps:
+      - name: Load credentials from 1Password
+        id: op
+        uses: https://github.com/1password/load-secrets-action@v5
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.SA_TOKEN }}
+          FORGEJO_RELEASE_TOKEN: op://ci-common/forgejo-release-token/password
       - name: Record marketplace submissions in Forgejo
         env:
-          TOKEN: ${{ secrets.FORGEJO_RELEASE_TOKEN }}
+          TOKEN: ${{ steps.op.outputs.FORGEJO_RELEASE_TOKEN }}
         run: |
           api="$GITHUB_SERVER_URL/api/v1/repos/$GITHUB_REPOSITORY/releases"
           auth="Authorization: token ${TOKEN:?Missing FORGEJO_RELEASE_TOKEN}"
@@ -56,5 +79,5 @@ jobs:
             *) echo "Release lookup returned HTTP $status" >&2; exit 1 ;;
           esac
           jq -n --arg tag "$RELEASE_TAG" \
-            '{tag_name:$tag, name:$tag, body:"Submitted to Firefox Add-ons and the Chrome Web Store."}' |
+            '{tag_name:$tag, name:$tag, body:"Submitted to Firefox Add-ons."}' |
             curl --fail-with-body -sS -H "$auth" -H 'Content-Type: application/json' -d @- "$api"

@@ -27,13 +27,19 @@ This produces loadable bundles in `dist/firefox` and `dist/chrome`. Load them vi
 
 ## Releasing
 
-`VERSION` supplies the version for both generated manifests. Building locally requires Python 3 and Bash. Push a `vMAJOR.MINOR.PATCH` tag on the release commit to submit the two bundles. Each job checks the tag against `VERSION` before uploading. Once both submissions succeed, CI creates a Forgejo release for the same tag. Each marketplace controls its own review and availability date.
+`VERSION` supplies the version for both generated manifests. Building locally requires Python 3 and Bash. Push a `vMAJOR.MINOR.PATCH` tag on the release commit. CI checks the tag against `VERSION`, submits the Firefox bundle for listed AMO review, then records the submission as a Forgejo release. Chrome publishing is paused.
 
 ### One-time setup
 
-- Firefox requires an existing listed AMO add-on for the Gecko ID in the manifest. If the add-on has only been distributed as an unlisted XPI, complete its first public listing and licensing details in AMO. Set the Forgejo Actions secrets `AMO_API_KEY` and `AMO_API_SECRET` to the AMO JWT issuer and secret.
-- Chrome requires an existing store item and an OAuth client with the Chrome Web Store API enabled. Set `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, and `CWS_REFRESH_TOKEN` for a publisher account authorized with the `https://www.googleapis.com/auth/chromewebstore` scope. Set `CWS_PUBLISHER_ID` and `CWS_ITEM_ID` to the publisher and extension IDs from the developer dashboard.
-- Set `FORGEJO_RELEASE_TOKEN` to a token with repository write access for this repository. Use an Ubuntu runner with Bash, Python 3, curl, jq and zip.
+Set the Forgejo Actions secret `SA_TOKEN` to a 1Password service account token with read access to the following fields.
+
+| 1Password reference | Value |
+| --- | --- |
+| `op://ci-second-thought/mozilla-jwt/issuer` | AMO JWT issuer |
+| `op://ci-second-thought/mozilla-jwt/secret` | AMO JWT secret |
+| `op://ci-common/forgejo-release-token/password` | Forgejo token with repository write access to Second Thought |
+
+Use an Ubuntu runner with Bash, Python 3, curl and jq.
 
 ### Cut an update
 
@@ -46,4 +52,4 @@ git tag "$tag"
 git push origin "$tag"
 ```
 
-Keep release tags immutable and finish one submission before starting the next. If one job fails, check the corresponding store dashboard for the tagged version before retrying failed jobs. A lost response can leave a submission pending even when CI reports failure. If both stores already accepted the version, recover the Forgejo release for the original tag. If a rejected package needs changes, use a new version in both stores.
+Keep release tags immutable. If a submission fails, check the AMO dashboard for the tagged version before retrying. If a rejected package needs changes, use a new version.
